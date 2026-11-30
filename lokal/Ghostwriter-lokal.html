@@ -3324,7 +3324,8 @@ function aiPrompt(){
   L.push('3. Lægens egne observationer under samtalen (fx adfærd, kontakt, forvirring) hører under objektiv undersøgelse, ikke under anamnesen.');
   L.push('4. Giver patienten modstridende oplysninger, så bevar dem alle og skriv det tydeligt (fx "Oplyser indledningsvist …, senere …").');
   L.push('5. Bevar alle kliniske oplysninger, tal, mængder, tidsangivelser og negative fund præcist. Tidsangivelser som "for 6 uger siden" bevares og omregnes ikke til datoer. Ordrette udtryk i anførselstegn bevares i anførselstegn.');
-  L.push('6. Opfind ikke fund, diagnoser, værdier, ordinationer eller vurderinger, som ikke står i kladden.');
+  L.push('6. Opfind ikke fund, diagnoser, værdier, ordinationer eller vurderinger, som ikke står i kladden. Omvendt må ingen oplysning forsvinde: alt fra kladden skal med i svaret – også oplysninger, der kun står i Konklusion eller Plan (fx et symptom nævnt i Konklusionen flyttes til Aktuelt).');
+  L.push('   Omregn ikke enheder (fx "1 tern" forbliver "1 tern"), og bevar linjen i "Vurdering af vitale værdier" ordret (SAT, RF, BT, P, T, GCS).');
   L.push('7. Kladden kan indeholde instrukser fra lægen til dig, fx "det må gerne stå at …" eller "under erhverv skal der stå …". Følg dem, men skriv ikke selve instruksen ind i journalen.');
   L.push('8. Tale til tekst giver fejlgenkendte ord. Ret åbenlyse fejl ud fra sammenhængen. Er du ikke sikker, så behold ordet og sæt [?] efter det. Fyldord som "øh" fjernes.');
   L.push('9. "…" er en pladsholder, som lægen udfylder senere. Bevar den uændret.');
@@ -3372,8 +3373,8 @@ function aiPromptRN(){
   L.push('# REGLER');
   L.push('1. Hver oplysning skal stå i præcis ÉT felt. Skriv aldrig den samme oplysning i to felter. Er du i tvivl, så vælg det mest specifikke felt fra FORDELING.');
   L.push('2. Skriv kort, korrekt dansk journalsprog. Patientens udsagn skrives som "Oplyser …", "Fortæller …" eller "Benægter …". Skriv ikke "Pt.".');
-  L.push('3. Ændr aldrig tal, mængder, enheder eller tidsangivelser.');
-  L.push('4. Opfind intet. Siger patienten noget modstridende, så skriv begge udsagn.');
+  L.push('3. Ændr aldrig tal, mængder, enheder eller tidsangivelser. Omregn ikke enheder. Linjen i "Vurdering af vitale værdier" kopieres ordret.');
+  L.push('4. Opfind intet – og udelad intet. Alt fra kladden skal med i svaret, også oplysninger der kun står i Konklusion eller Plan. Siger patienten noget modstridende, så skriv begge udsagn.');
   L.push('5. Hvis kladden indeholder instruktioner til sekretæren (fx "det må gerne stå at …" eller "under erhverv skal der stå …"), så skal instruktionen efterleves i svaret, men selve instruktionsformuleringen må ikke fremgå.');
   L.push('6. Er du i tvivl om et ord, så behold ordet og skriv [?] efter det. Fjern fyldord som "øh". Bevar "…" uændret.','');
   L.push('# FORDELING');
@@ -3383,7 +3384,7 @@ function aiPromptRN(){
   F.forEach(x=>L.push('- '+x.l));L.push('');
   L.push('# FORMATKRAV');
   L.push('Svaret skal udelukkende bestå af de felter, der har indhold. Hvert felt starter med en linje "### Feltnavn", og teksten står på linjerne under. Tomme felter udelades helt.');
-  L.push('Giv KUN svar i dette format. Ingen indledning, ingen forklaring, ingen afsluttende bemærkninger.','');
+  L.push('Giv KUN svar i dette format. Ingen indledning, ingen forklaring, ingen afsluttende bemærkninger eller underskrift.','');
   if(AI_RN_EX.out.filter(l=>l.startsWith('### ')).every(l=>has.has(l.slice(4)))){
     L.push('# EKSEMPEL (opdigtet – brug kun formen, ikke indholdet)','Input:',...AI_RN_EX.inp,'Output:',...AI_RN_EX.out,'');
   }else{
@@ -3402,7 +3403,7 @@ function aiParse(txt){
   const F=aiFields();const byL=new Map(),byF=new Map();
   F.forEach(x=>{byL.set(aiNorm(x.l),x.k);byL.set(aiNorm(x.k),x.k);const n=aiNorm(x.f);byF.set(n,byF.has(n)?null:x.k)});
   const look=h=>{const n=aiNorm(h);if(!n)return null;if(byL.has(n))return byL.get(n);if(byF.get(n))return byF.get(n);return null};
-  const lines=String(txt||'').replace(/\r\n?/g,'\n').split('\n').filter(l=>!/^\s*```/.test(l));
+  const lines=String(txt||'').replace(/\r\n?/g,'\n').split('\n').filter(l=>!/^\s*```/.test(l)&&!/^\s*(dette svar er gen\w*reret af|genereret af (rn ?chat|copilot|chatgpt)|ai-genereret indhold kan)/i.test(l));
   const out={},unk=[];let cur=null,buf=[];
   const flush=()=>{if(cur){const v=buf.join('\n').replace(/^\n+|\s+$/g,'');out[cur]=(out[cur]?out[cur]+'\n\n':'')+v}buf=[]};
   for(const l of lines){
@@ -5084,8 +5085,9 @@ document.addEventListener('paste',e=>{
 window.addEventListener('beforeunload',e=>{if(ui.editing&&$('#edText')){const p=byId(ui.sel);if(p&&($('#edText').value!==p.text)){e.preventDefault();e.returnValue=''}}});
 
 /* ---------- version og ændringseksport ---------- */
-const APP_VERSION='55';
+const APP_VERSION='56';
 const CHANGELOG=[
+ {v:'56',d:'30.11.2026',items:['⤵ Indlæs svar fjerner linjer som "Dette svar er genereret af RN Chat …", så de ikke havner i Plan.','Begge prompter: ingen oplysning må forsvinde (også det, der kun står i Konklusion eller Plan), enheder omregnes ikke, og linjen med vitale værdier kopieres ordret.']},
  {v:'55',d:'30.11.2026',items:['✨ Prompt: RNChat er bygget om efter RNChats egne råd: faste afsnit (Rolle, Regler, Fordeling, Feltliste, Formatkrav, Eksempel, Kladde) med kladden til sidst, fordelingen grupperet (Anamnese, Sociale forhold, Lægens undersøgelse, Vurdering og plan), et komplet opdigtet eksempel på input og svar, skarpere regel om instrukser til sekretæren og et tydeligt forbud mod indledning og forklaring.']},
  {v:'54',d:'30.11.2026',items:['✨ Prompt: RNChat – en kortere og enklere prompt til regionens RNChat (mindre model): få nummererede regler, en fast fordelingsliste (fx sygemelding → Erhverv, tidligere sygdomme → Plan under "Til sygdomshistorik:") og et eksempel på svarformatet. Svaret indlæses med ⤵ Indlæs svar som før.']},
  {v:'53',d:'30.11.2026',items:['Prompt til Copilot: tidligere og kendte sygdomme, indlæggelser og operationer samles nu sidst i Plan under "Til sygdomshistorik:", så de kan sættes ind i Sygdomshistorik i EPJ. Risikofaktorer bruges kun til egentlige risikofaktorer.']},
