@@ -3286,7 +3286,7 @@ function aiFields(){const o=[];for(const sec of JOURNAL)for(const f of sec.f)o.p
 const AI_GUIDE={
   'Årsag til henvendelsen':'én kort linje: hvorfor patienten kommer i dag',
   'Dispositioner › Familiær':'sygdomme i familien',
-  'Dispositioner › Risikofaktorer':'kendte og tidligere sygdomme, tidligere indlæggelser og operationer, risikofaktorer',
+  'Dispositioner › Risikofaktorer':'kun egentlige risikofaktorer (fx immunsuppression, graviditet, nylig operation eller immobilisering). Kendte og tidligere sygdomme skrives IKKE her, men i Plan under "Til sygdomshistorik:"',
   'Dispositioner › Supplerende':'allergier og CAVE',
   'Ekspositioner':'smitte, rejser, MRSA, dyr, kemikalier',
   'Aktuelt':'dagens hændelse og det aktuelle symptomforløb i kronologisk orden. KUN oplysninger, der ikke har et mere specifikt felt i listen – alkohol, medicin, relationer, vold i nære relationer, bolig, arbejde og sygemelding skrives IKKE her, men i deres egne felter',
@@ -3307,7 +3307,7 @@ const AI_GUIDE={
   'Objektiv undersøgelse standard › Neurologisk':'neurologiske fund',
   'Parakliniske undersøgelser':'blodprøver, EKG-svar, billeddiagnostik og andre undersøgelsesresultater',
   'Konklusion':'lægens vurdering i 1–3 sætninger. Henvis kort til problemstillingen, men gentag ikke detaljer, der allerede står i andre felter',
-  'Plan':'undersøgelser, behandling, observation, henvisninger, underretninger og andre aftaler, samt hvad patienten er informeret om',
+  'Plan':'undersøgelser, behandling, observation, henvisninger, underretninger og andre aftaler, samt hvad patienten er informeret om. Sidst i Plan: et afsnit med overskriften "Til sygdomshistorik:" med alle kendte og tidligere sygdomme, tidligere indlæggelser og operationer som opstilling med bindestreg (udelad afsnittet, hvis der ingen er)',
   'Journalnotat':'stuegangsnotat: forløb siden sidst og patientens oplysninger',
   'Procedure › Indikation':'hvorfor proceduren udføres','Procedure › Information og samtykke':'information givet og samtykke','Procedure › Procedure':'hvordan proceduren blev udført','Procedure › Komplikationer':'komplikationer eller ingen'
 };
@@ -3319,7 +3319,7 @@ function aiPrompt(){
   L.push('Kladden er ofte diktat (tale til tekst) eller stikord, hvor oplysninger om anamnese, sociale forhold, lægens observationer og plan står blandet i ét felt og i tilfældig rækkefølge.','');
   L.push('Opgave:');
   L.push('1. Gennemgå hver eneste oplysning i kladden og placér den i det felt, hvor den hører hjemme ifølge feltguiden nedenfor – også selvom den står i et andet felt i kladden. Hver oplysning må kun stå i ÉT felt.');
-  L.push('   Passer en oplysning i flere felter, så vælg det mest specifikke felt (fx alkohol og abstinenser → Alkohol, vold eller konflikter i familien → Patientens netværk, bolig → Boligmæssige forhold, sygemelding → Erhverv, underretning → Plan) og nævn den ikke igen andre steder – heller ikke i Aktuelt eller Konklusion.');
+  L.push('   Passer en oplysning i flere felter, så vælg det mest specifikke felt (fx tidligere og kendte sygdomme → Plan under "Til sygdomshistorik:", alkohol og abstinenser → Alkohol, vold eller konflikter i familien → Patientens netværk, bolig → Boligmæssige forhold, sygemelding → Erhverv, underretning → Plan) og nævn den ikke igen andre steder – heller ikke i Aktuelt eller Konklusion.');
   L.push('2. Skriv til korrekt, klart og kortfattet dansk journalsprog. Anamnesen gengives som patientens oplysninger ("Oplyser …", "Fortæller …", "Benægter …") uden at vurdere, om de er sande.');
   L.push('3. Lægens egne observationer under samtalen (fx adfærd, kontakt, forvirring) hører under objektiv undersøgelse, ikke under anamnesen.');
   L.push('4. Giver patienten modstridende oplysninger, så bevar dem alle og skriv det tydeligt (fx "Oplyser indledningsvist …, senere …").');
@@ -5031,8 +5031,9 @@ document.addEventListener('paste',e=>{
 window.addEventListener('beforeunload',e=>{if(ui.editing&&$('#edText')){const p=byId(ui.sel);if(p&&($('#edText').value!==p.text)){e.preventDefault();e.returnValue=''}}});
 
 /* ---------- version og ændringseksport ---------- */
-const APP_VERSION='52';
+const APP_VERSION='53';
 const CHANGELOG=[
+ {v:'53',d:'30.11.2026',items:['Prompt til Copilot: tidligere og kendte sygdomme, indlæggelser og operationer samles nu sidst i Plan under "Til sygdomshistorik:", så de kan sættes ind i Sygdomshistorik i EPJ. Risikofaktorer bruges kun til egentlige risikofaktorer.']},
  {v:'52',d:'30.11.2026',items:['⤵ Indlæs svar fjerner nu selv gentagelser: står samme sætning i flere felter, beholdes den kun i det mest specifikke felt (Aktuelt og Konklusion afgiver først). De fjernede sætninger kan ses, før du indsætter, og fluebenet kan slås fra.']},
  {v:'51',d:'30.11.2026',items:['Prompt til Copilot: skærpet, så hver oplysning kun står i ét felt. Aktuelt indeholder kun dagens hændelse og symptomforløb; alkohol, relationer, bolig, arbejde m.m. står kun i deres egne felter. Konklusionen gentager ikke detaljer, og Copilot skal selv tjekke for gentagelser, før den svarer.']},
  {v:'50',d:'30.11.2026',items:['✨ Prompt til Copilot sorterer nu diktat og blandede noter: hver oplysning placeres i det rigtige felt ud fra en feltguide (fx sygemelding → Erhverv, underretning → Plan, lægens observationer → Objektiv › Psykisk). Modstridende udsagn bevares, instrukser til AI som "det må gerne stå at …" følges uden at komme med i journalen, og fejlgenkendte ord markeres med [?].']},
