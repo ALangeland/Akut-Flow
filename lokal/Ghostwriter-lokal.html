@@ -3349,7 +3349,7 @@ const AI_MAP=[
   ['Medicin','Medicinanamnese'],['Allergi','Dispositioner › Supplerende'],
   ['Kendte og tidligere sygdomme, indlæggelser og operationer','Plan','skriv dem sidst i Plan under linjen "Til sygdomshistorik:"'],
   ['Samliv, brud, børn og forældremyndighed','Patientens netværk › Supplerende'],
-  ['Konflikter, trusler og vold i familien','Patientens netværk › Beskrivelse af forhold til netværk/relationer'],
+  ['Konflikter, trusler og vold i familien','Patientens netværk › Beskrivelse af forhold til netværk/relationer'],['Hvem der ledsager patienten, og hvad pårørende fortæller','Patientens netværk › Kommentar (pårørende)'],
   ['Hvor og hos hvem patienten bor','Boligmæssige forhold › Supplerende'],
   ['Arbejde, uddannelse og sygemelding','Uddannelses- og erhvervsanamnese/arbejdssituation'],
   ['Lægens observationer under samtalen (kontakt, adfærd, forvirring) og selvmordsvurdering','Objektiv undersøgelse standard › Psykisk'],
@@ -3360,7 +3360,7 @@ const AI_MAP=[
 ];
 const AI_RN_GROUPS=[
   ['Anamnese',[['Dagens hændelse, symptomer og forløb','Aktuelt'],['Alkohol, abstinenser og abstinenskramper','Alkohol'],['Tobak','Rygning'],['Stoffer','Misbrug'],['Medicin','Medicinanamnese'],['Allergi','Dispositioner › Supplerende'],['Stuegang: forløb siden sidst','Journalnotat']]],
-  ['Sociale forhold',[['Samliv, brud, børn og forældremyndighed','Patientens netværk › Supplerende'],['Konflikter, trusler og vold i familien','Patientens netværk › Beskrivelse af forhold til netværk/relationer'],['Hvor og hos hvem patienten bor','Boligmæssige forhold › Supplerende'],['Arbejde, uddannelse og sygemelding','Uddannelses- og erhvervsanamnese/arbejdssituation']]],
+  ['Sociale forhold',[['Samliv, brud, børn og forældremyndighed','Patientens netværk › Supplerende'],['Konflikter, trusler og vold i familien','Patientens netværk › Beskrivelse af forhold til netværk/relationer'],['Hvem der ledsager patienten, og hvad pårørende fortæller','Patientens netværk › Kommentar (pårørende)'],['Hvor og hos hvem patienten bor','Boligmæssige forhold › Supplerende'],['Arbejde, uddannelse og sygemelding','Uddannelses- og erhvervsanamnese/arbejdssituation']]],
   ['Lægens undersøgelse',[['Lægens observationer under samtalen (kontakt, adfærd, forvirring) og selvmordsvurdering','Objektiv undersøgelse standard › Psykisk'],['Øvrige fund ved undersøgelsen','det tilsvarende felt under Objektiv undersøgelse standard'],['Blodprøver, EKG-svar, røntgen og scanninger','Parakliniske undersøgelser']]],
   ['Vurdering og plan',[['Lægens samlede vurdering, højst 3 sætninger','Konklusion'],['Behandling, undersøgelser, underretning, aftaler og hvad patienten er informeret om','Plan'],['Kendte og tidligere sygdomme, indlæggelser og operationer','Plan','sidst i Plan under linjen "Til sygdomshistorik:"']]]
 ];
@@ -3372,7 +3372,8 @@ function aiPromptRN(){
   L.push('# ROLLE','Du er en professionel lægesekretær på en dansk akutmodtagelse. Din opgave er at omdanne lægens ustrukturerede diktat og stikord ('+KL_TYPES[klType].name+') til korte, præcise journalnotater, fordelt i de rigtige journalfelter.','');
   L.push('# REGLER');
   L.push('1. Hver oplysning skal stå i præcis ÉT felt. Skriv aldrig den samme oplysning i to felter. Er du i tvivl, så vælg det mest specifikke felt fra FORDELING.');
-  L.push('2. Skriv kort, korrekt dansk journalsprog. Patientens udsagn skrives som "Oplyser …", "Fortæller …" eller "Benægter …". Skriv ikke "Pt.".');
+  L.push('2. Omskriv til hele, korrekte danske sætninger i journalsprog – kopiér ikke bare kladden. Patientens udsagn skrives som "Oplyser …", "Fortæller …" eller "Benægter …". Skriv ikke "Pt.".');
+  L.push('   Skriv forkortelser ud: m. → med, v. → ved, ve. → venstre, hø. → højre, ifa. → i form af, tidl. → tidligere, obs. → observation for, inspir → inspiration, mater → moderen, pater → faderen, evt. → eventuelt, pga. → på grund af.');
   L.push('3. Ændr aldrig tal, mængder, enheder eller tidsangivelser. Omregn ikke enheder. Linjen i "Vurdering af vitale værdier" kopieres ordret.');
   L.push('4. Opfind intet – og udelad intet. Alt fra kladden skal med i svaret, også oplysninger der kun står i Konklusion eller Plan. Siger patienten noget modstridende, så skriv begge udsagn.');
   L.push('5. Hvis kladden indeholder instruktioner til sekretæren (fx "det må gerne stå at …" eller "under erhverv skal der stå …"), så skal instruktionen efterleves i svaret, men selve instruktionsformuleringen må ikke fremgå.');
@@ -5085,8 +5086,9 @@ document.addEventListener('paste',e=>{
 window.addEventListener('beforeunload',e=>{if(ui.editing&&$('#edText')){const p=byId(ui.sel);if(p&&($('#edText').value!==p.text)){e.preventDefault();e.returnValue=''}}});
 
 /* ---------- version og ændringseksport ---------- */
-const APP_VERSION='56';
+const APP_VERSION='57';
 const CHANGELOG=[
+ {v:'57',d:'30.11.2026',items:['✨ Prompt: RNChat: beder nu tydeligt om at omskrive til hele sætninger (ikke kopiere kladden), har en liste over forkortelser, der skal skrives ud (m., v., ve., ifa., tidl., obs., mater …), og flytter ledsager og pårørendes oplysninger til Patientens netværk › Kommentar (pårørende).']},
  {v:'56',d:'30.11.2026',items:['⤵ Indlæs svar fjerner linjer som "Dette svar er genereret af RN Chat …", så de ikke havner i Plan.','Begge prompter: ingen oplysning må forsvinde (også det, der kun står i Konklusion eller Plan), enheder omregnes ikke, og linjen med vitale værdier kopieres ordret.']},
  {v:'55',d:'30.11.2026',items:['✨ Prompt: RNChat er bygget om efter RNChats egne råd: faste afsnit (Rolle, Regler, Fordeling, Feltliste, Formatkrav, Eksempel, Kladde) med kladden til sidst, fordelingen grupperet (Anamnese, Sociale forhold, Lægens undersøgelse, Vurdering og plan), et komplet opdigtet eksempel på input og svar, skarpere regel om instrukser til sekretæren og et tydeligt forbud mod indledning og forklaring.']},
  {v:'54',d:'30.11.2026',items:['✨ Prompt: RNChat – en kortere og enklere prompt til regionens RNChat (mindre model): få nummererede regler, en fast fordelingsliste (fx sygemelding → Erhverv, tidligere sygdomme → Plan under "Til sygdomshistorik:") og et eksempel på svarformatet. Svaret indlæses med ⤵ Indlæs svar som før.']},
