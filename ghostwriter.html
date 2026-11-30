@@ -3400,16 +3400,44 @@ function aiParse(txt){
   Object.keys(out).forEach(k=>{if(!out[k].trim())delete out[k]});
   return {out,unk};
 }
+// fjern gentagelser: samme sætning i flere felter → behold den i det mest specifikke felt
+function aiRank(k){const s=k.split(' › ')[0];if(s==='Årsag til henvendelsen')return -1;if(s==='Konklusion')return 0;if(s==='Aktuelt'||s==='Journalnotat')return 1;return 2}
+function aiToks(t){return new Set(String(t).toLowerCase().replace(/[^a-zæøå0-9,½]+/gi,' ').split(' ').filter(w=>w.length>2||/\d/.test(w)))}
+function aiDedup(out){
+  const order=klOrder();const ks=Object.keys(out).sort((a,b)=>order.indexOf(a)-order.indexOf(b));
+  const sent=[];ks.forEach(k=>{if(aiRank(k)<0)return;out[k].split('\n').forEach((line,li)=>line.split(/(?<=[.!?])\s+(?=[A-ZÆØÅ\"(])/).forEach(x=>{const t=aiToks(x);if(t.size>=4)sent.push({k,x,t,li})}))});
+  const drop=new Set();
+  for(const a of sent){if(drop.has(a))continue;
+    for(const b of sent){if(a===b||a.k===b.k||drop.has(b))continue;
+      let c=0;a.t.forEach(w=>{if(b.t.has(w))c++});
+      if(c/a.t.size<.8)continue;
+      const ra=aiRank(a.k),rb=aiRank(b.k);
+      const loseA=ra<rb||(ra===rb&&order.indexOf(a.k)>order.indexOf(b.k)&&c/b.t.size>=.8);
+      if(loseA){drop.add(a);break}}}
+  if(!drop.size)return {out,removed:[]};
+  const res={...out};const removed=[];
+  [...new Set([...drop].map(d=>d.k))].forEach(k=>{
+    const ds=[...drop].filter(d=>d.k===k);
+    res[k]=out[k].split('\n').map(line=>line.split(/(?<=[.!?])\s+(?=[A-ZÆØÅ\"(])/).filter(x=>!ds.some(d=>d.x===x)).join(' ')).join('\n').replace(/[ \t]+$/gm,'');
+    {const L=res[k].split('\n').filter((l,i,a)=>!(l===''&&a[i-1]===''));const isH=l=>/^[A-ZÆØÅ][^.!?\n]{0,30}:$/.test(l.trim());
+     res[k]=L.filter((l,i)=>{if(!isH(l))return true;const nx=L.slice(i+1).find(x=>x.trim());return nx&&!isH(nx)}).join('\n').replace(/\n{3,}/g,'\n\n').trim()}
+    ds.forEach(d=>removed.push({k,x:d.x}));
+    if(!res[k])delete res[k];
+  });
+  return {out:res,removed};
+}
 function aiOpenImport(){
   pmOpen('Indlæs svar fra Copilot / ChatGPT',`<p class="note" style="margin:0 0 8px">Kopiér hele svaret (brug kodeblokkens kopiér-knap) og sæt det ind herunder. Teksten fordeles i kasserne efter overskrifterne.</p>
   <textarea id="aiIn" class="mono" rows="14" placeholder="### Årsag til henvendelsen&#10;…"></textarea>
   <label style="display:flex;gap:8px;align-items:center;margin:10px 0 0;font-size:.86rem"><input type="checkbox" id="aiClr" checked> Tøm felter, der ikke er med i svaret (så flyttet tekst ikke står to steder)</label>
+  <label style="display:flex;gap:8px;align-items:center;margin:6px 0 0;font-size:.86rem"><input type="checkbox" id="aiDup" checked> Fjern gentagelser (samme oplysning beholdes kun i det mest specifikke felt – Aktuelt og Konklusion afgiver først)</label>
   <div class="note" id="aiSum" style="margin-top:8px">Intet indsat endnu.</div>`+pmButtons('Indsæt i kladden'));
   const ta=$('#aiIn'),sm=$('#aiSum');
-  const upd=()=>{const r=aiParse(ta.value);const n=Object.keys(r.out).length;
-    sm.innerHTML=!ta.value.trim()?'Intet indsat endnu.':n?`<b>${n} felter genkendt:</b> ${esc(Object.keys(r.out).map(k=>klLabel(k).replace(/^Objektiv undersøgelse standard › /,'')).join(', '))}`+(r.unk.length?`<br><span style="color:var(--hit,#d33)">Ukendte overskrifter springes over: ${esc(r.unk.join(', '))}</span>`:''):'<span style="color:var(--hit,#d33)">Ingen felter genkendt – svaret skal have overskrifter som ### Feltnavn.</span>'};
-  ta.addEventListener('input',upd);
-  pmSave=()=>{const r=aiParse(ta.value);const ks=Object.keys(r.out);if(!ks.length){toast('Ingen felter genkendt');return false}
+  const get=()=>{const r=aiParse(ta.value);if($('#aiDup').checked){const d=aiDedup(r.out);r.out=d.out;r.removed=d.removed}else r.removed=[];return r};
+  const upd=()=>{const r=get();const n=Object.keys(r.out).length;
+    sm.innerHTML=!ta.value.trim()?'Intet indsat endnu.':n?`<b>${n} felter genkendt:</b> ${esc(Object.keys(r.out).map(k=>klLabel(k).replace(/^Objektiv undersøgelse standard › /,'')).join(', '))}`+(r.unk.length?`<br><span style="color:var(--hit,#d33)">Ukendte overskrifter springes over: ${esc(r.unk.join(', '))}</span>`:'')+(r.removed.length?`<details style="margin-top:6px"><summary><b>${r.removed.length} gentagelse${r.removed.length>1?'r':''} fjernet</b> – klik for at se</summary>${r.removed.map(d=>`<div style="margin:4px 0 0 10px">${esc(klLabel(d.k).replace(/^Objektiv undersøgelse standard › /,''))}: <i>${esc(d.x)}</i></div>`).join('')}</details>`:''):'<span style="color:var(--hit,#d33)">Ingen felter genkendt – svaret skal have overskrifter som ### Feltnavn.</span>'};
+  ta.addEventListener('input',upd);$('#aiDup').addEventListener('change',upd);
+  pmSave=()=>{const r=get();const ks=Object.keys(r.out);if(!ks.length){toast('Ingen felter genkendt');return false}
     const snap=JSON.stringify(KL);const clr=$('#aiClr').checked;
     if(clr)klOrder().forEach(k=>{if(!(k in r.out)&&KL[k])delete KL[k]});
     ks.forEach(k=>{KL[k]=r.out[k]});
@@ -5038,8 +5066,9 @@ document.addEventListener('paste',e=>{
 window.addEventListener('beforeunload',e=>{if(ui.editing&&$('#edText')){const p=byId(ui.sel);if(p&&($('#edText').value!==p.text)){e.preventDefault();e.returnValue=''}}});
 
 /* ---------- version og ændringseksport ---------- */
-const APP_VERSION='51';
+const APP_VERSION='52';
 const CHANGELOG=[
+ {v:'52',d:'30.11.2026',items:['⤵ Indlæs svar fjerner nu selv gentagelser: står samme sætning i flere felter, beholdes den kun i det mest specifikke felt (Aktuelt og Konklusion afgiver først). De fjernede sætninger kan ses, før du indsætter, og fluebenet kan slås fra.']},
  {v:'51',d:'30.11.2026',items:['Prompt til Copilot: skærpet, så hver oplysning kun står i ét felt. Aktuelt indeholder kun dagens hændelse og symptomforløb; alkohol, relationer, bolig, arbejde m.m. står kun i deres egne felter. Konklusionen gentager ikke detaljer, og Copilot skal selv tjekke for gentagelser, før den svarer.']},
  {v:'50',d:'30.11.2026',items:['✨ Prompt til Copilot sorterer nu diktat og blandede noter: hver oplysning placeres i det rigtige felt ud fra en feltguide (fx sygemelding → Erhverv, underretning → Plan, lægens observationer → Objektiv › Psykisk). Modstridende udsagn bevares, instrukser til AI som "det må gerne stå at …" følges uden at komme med i journalen, og fejlgenkendte ord markeres med [?].']},
  {v:'49',d:'27.11.2026',items:['✨ Prompt til Copilot: kopierer en færdig prompt med kladden, journalens felter og fast svarformat – sæt den ind i Copilot eller ChatGPT.','⤵ Indlæs svar: sæt svaret ind, og teksten fordeles i kasserne efter overskrifterne. Kan fortrydes i 20 sekunder.']},
