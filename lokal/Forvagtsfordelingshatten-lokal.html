@@ -1847,7 +1847,7 @@ ov.innerHTML='<div class="afl-box"><div class="afl-t">Forbind hukommelsen</div><
 document.body.appendChild(ov);
 function setInert(on){[].forEach.call(document.body.children,function(c){if(c!==ov&&c.tagName!=='SCRIPT'){if(on)c.setAttribute('inert','');else c.removeAttribute('inert')}})}
 function lock(s){
-  var on=s!=='ok';ov.hidden=!on;document.documentElement.classList.toggle('afmem-locked',on);setInert(on);
+  var on=s!=='ok'&&!(window.__ARTIFACT||window.self!==window.top);ov.hidden=!on;document.documentElement.classList.toggle('afmem-locked',on);setInert(on);
   if(!on)return;
   var p=document.getElementById('afl-p'),g=document.getElementById('afl-go'),st=document.getElementById('afl-s');
   if(s==='chk'){p.textContent='Tjekker forbindelsen til hukommelsesmappen …';g.hidden=true;st.textContent='';return}
