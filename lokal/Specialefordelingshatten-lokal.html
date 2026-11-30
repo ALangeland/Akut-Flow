@@ -190,7 +190,8 @@ dialog#verDlg::backdrop{background:rgba(0,0,0,.45)}
 .zt thead .h th.v{color:var(--go)}
 .zt thead .h th.s{color:var(--c);border-bottom:3px solid var(--c)}
 .zt th.zn,.zt tfoot th{text-align:left;font-size:.9rem;font-weight:700;width:120px;padding-left:12px}
-.zt th.zn .sum{display:none;font:500 .68rem var(--mono);color:var(--muted);font-weight:500;white-space:normal;line-height:1.3;margin-top:2px}
+.zt td.zi,.zt th.zi{font:700 1.05rem var(--mono);border-left:2px solid var(--line);width:78px}.zt thead .h th.zi{font:700 .76rem var(--sans);white-space:normal}
+.zt th.zn .sum{display:block;font:500 .68rem var(--mono);color:var(--muted);font-weight:500;white-space:normal;line-height:1.3;margin-top:2px}
 .zt tbody tr{border-bottom:1px solid var(--line)}
 .zt tbody tr:hover{background:color-mix(in srgb,var(--accent-soft) 60%,transparent)}
 .zt td.v{background:color-mix(in srgb,var(--go) 7%,transparent)}
@@ -469,7 +470,7 @@ const SPEC=[["inf","Inf"],["endo","Endo"],["gas","Gas"],["nyre","Nyre"],["lunge"
 const col=k=>`--c:var(--c-${k})`;
 const fullName=i=>"Akut-"+SPEC[i][1];
 // [nøgle, gruppe, visiteres?, kort tekst]
-const AKUT=[["akut","Akut medicin","akut"],["amb","Ambulant vurdering","amb."]];
+const AKUT=[["akut","Akut medicin","ventende"],["amb","Ambulant vurdering","amb."]];
 const FIELDS=[...SPEC.map(s=>s[0]),'akut','akutI','amb','ambI'];
 const ZALL=[["z78","ASA Zone 7-8"],["z910","ASA Zone 9-10"],["z1112","ASA Zone 11-12"],["zall","Hele ASA"]];
 let ZMODE='zones';try{if(localStorage.getItem('fordelingshatten.mode')==='all')ZMODE='all'}catch(e){}
@@ -493,16 +494,16 @@ $('zones').innerHTML=`<div class="card ztab">
   <div class="ztabs" role="tablist">${ZALL.filter(([z])=>z!=='zall').map(([z,zn],i)=>`<button type="button" role="tab" data-ztab="${z}" aria-selected="${i===0}">${ZS(zn)}</button>`).join('')}</div>
   <table class="zt">
     <thead>
-      <tr class="g"><th></th><th colspan="3" class="gv" title="Patienter der venter på at blive fordelt: akut medicin og ambulant vurdering. «Ikke visit.» skal ikke visiteres og bliver på akut medicin.">Venter på fordeling ⓘ</th><th colspan="${SPEC.length}" class="gs" title="Patienter der er fordelt til specialerne. Flyt en patient med − under Akut med. og + under specialet i samme række.">Fordelt til speciale ⓘ</th></tr>
-      <tr class="h"><th></th><th class="v">Akut med.</th><th class="v">Amb. vurd.</th><th class="v vi" title="Antal af de ventende (akut medicin + ambulant vurdering), der ikke skal visiteres. Trækkes først fra akut medicin.">Ikke visit.</th>${SPEC.map(([k,n])=>`<th class="s" style="${col(k)}">${n}</th>`).join('')}</tr>
+      <tr class="g"><th></th><th class="gv vi" title="Patienter i zonen der venter på at blive fordelt til et speciale. Tælles for hver zone for sig.">Venter ⓘ</th><th colspan="${SPEC.length+1}" class="gs" title="Patienter der er fordelt til specialerne. Flyt en patient med − under Skal fordeles og + under specialet i samme række.">Fordelt til speciale ⓘ</th></tr>
+      <tr class="h"><th></th><th class="v vi">Skal fordeles</th>${SPEC.map(([k,n])=>`<th class="s" style="${col(k)}">${n}</th>`).join('')}<th class="zi" title="Alle patienter i zonen: ventende + fordelte.">Zone i alt</th></tr>
     </thead>
     <tbody>${ZALL.map(([z,zn],i)=>`<tr data-zrow="${z}"${i===0||z==='zall'?' class="on"':''}>
       <th class="zn" scope="row">${ZS(zn)}<span class="sum" id="sum-${z}"></span></th>
-      ${AKUT.map(([k,n])=>`<td class="v" data-l="${k==='amb'?'Amb. vurd.':'Akut med.'}">${stepper(z,k,n+', '+zn,true)}<div hidden>${stepper(z,k+'I',n+' der ikke skal visiteres, '+zn)}</div></td>`).join('')}
-      <td class="v vi" data-l="Ikke visit.">${stepper(z,'skip','Ikke visiteres i alt, '+zn)}</td>
+      <td class="v vi" data-l="Skal fordeles">${stepper(z,'akut','Skal fordeles, '+zn,true)}<div hidden>${stepper(z,'akutI','')}${stepper(z,'amb','')}${stepper(z,'ambI','')}${stepper(z,'skip','')}</div></td>
       ${SPEC.map(([k,n])=>`<td class="s" style="${col(k)}" data-l="${n}">${stepper(z,k,'Akut-'+n+', '+zn)}</td>`).join('')}
+      <td class="zi" data-l="Zone i alt" id="zt-${z}"></td>
     </tr>`).join('')}</tbody>
-    <tfoot><tr><th scope="row">I alt</th><td class="v" id="ft-akut"></td><td class="v" id="ft-amb"></td><td class="v vi" id="ft-skip"></td>${SPEC.map(([k])=>`<td class="s" style="${col(k)}" id="ft-${k}"></td>`).join('')}</tr></tfoot>
+    <tfoot><tr><th scope="row">I alt</th><td class="v vi" id="ft-akut"></td>${SPEC.map(([k])=>`<td class="s" style="${col(k)}" id="ft-${k}"></td>`).join('')}<td class="zi" id="ft-zi"></td></tr></tfoot>
   </table>
 </div>`;
 document.body.classList.toggle('allasa',ZMODE==='all');setTimeout(()=>document.querySelectorAll('[data-zmode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.zmode===ZMODE)),0);
@@ -527,7 +528,7 @@ function applyState(d,isExample){
   ZALL.forEach(([z])=>FIELDS.forEach(k=>inp(z,k).value=(d[z]&&d[z][k])??''));
   if(Array.isArray(d.rnd)&&d.rnd.length===SPEC.length) rnd=d.rnd.slice();
   log=Array.isArray(d.log)?d.log.slice():[];
-  ZALL.forEach(([z])=>{const s=val(z,'akutI')+val(z,'ambI');inp(z,'skip').value=s||''});
+  ZALL.forEach(([z])=>{const n=avail(z,'akut')+avail(z,'amb');inp(z,'akut').value=n||'';['akutI','amb','ambI','skip'].forEach(k=>inp(z,k).value='')});
   $('exampleNote').hidden=!isExample;
 }
 function getState(){
@@ -569,9 +570,9 @@ function distribute(){
 function calc(){
   ZONES.forEach(([z])=>{
     const s=SPEC.reduce((a,[k])=>a+val(z,k),0), v=avail(z,'akut')+avail(z,'amb'), ik=stays(z,'akut')+stays(z,'amb');
-    $('sum-'+z).textContent=`${s} fordelt · ${v} til fordeling · ${ik} bliver`;
+    $('sum-'+z).textContent=`${s} fordelt · ${v} venter`;const zt=$('zt-'+z);if(zt)zt.textContent=s+v;
   });
-  ['akut','amb','skip',...SPEC.map(s=>s[0])].forEach(k=>{const e=$('ft-'+k);if(e)e.textContent=ZONES.reduce((a,[z])=>a+val(z,k),0)});
+  ['akut','amb','skip',...SPEC.map(s=>s[0])].forEach(k=>{const e=$('ft-'+k);if(e)e.textContent=ZONES.reduce((a,[z])=>a+val(z,k),0)});{const e=$('ft-zi');if(e)e.textContent=ZONES.reduce((a,[z])=>a+avail(z,'akut')+avail(z,'amb')+SPEC.reduce((b,[k])=>b+val(z,k),0),0)}
   const {cur,add,tots,out,total,next}=distribute(); assign=out;
   SPEC.forEach(([k],i)=>{
     $('cur-'+k).textContent=cur[i];
@@ -586,7 +587,7 @@ function calc(){
   const mx=Math.max(...tots), mn=Math.min(...tots), sum=tots.reduce((a,b)=>a+b,0), r=$('result');
   if(mx-mn<=1){
     r.className='result'; const rest=sum%5, base=Math.floor(sum/5);
-    r.innerHTML=`<strong>${mx===mn?`Alle specialer har ${mx} patienter`:`${base} patienter pr. speciale, ${rest} ${rest===1?'speciale har':'specialer har'} én ekstra`}</strong><span>${sum} patienter i alt efter fordeling af ${total} der skal visiteres.${stayTxt}</span>`;
+    r.innerHTML=`<strong>${mx===mn?`Alle specialer har ${mx} patienter`:`${base} patienter pr. speciale, ${rest} ${rest===1?'speciale har':'specialer har'} én ekstra`}</strong><span>${sum} patienter i alt efter fordeling af ${total} ventende.${stayTxt}</span>`;
   }else{
     const need=tots.reduce((s,t)=>s+(mx-t),0); r.className='result';
     const low=SPEC.filter((_,i)=>tots[i]===mn).map(([k])=>sName(k));
@@ -597,7 +598,7 @@ function calc(){
   if(total>0){
     who=out[0].k; mode='assign';
     label='Næste patient til:';
-    if(total===1){const o=out[0];why=`${o.t==='akut'?'Akut medicin':'Ambulant vurdering'} i ${zName(o.z)}`}else{const c={};out.forEach(o=>c[o.k]=(c[o.k]||0)+1);why='Anbefalet fordeling: '+Object.entries(c).map(([k,n])=>`${sName(k)} ${n}`).join(' · ')}
+    why=`Venter i ${zName(out[0].z)}`;
   }else{
     who=SPEC[next][0]; mode='shot'; label='Næste patient til:';
     const tied=tots.filter(t=>t===tots[next]).length;
@@ -633,7 +634,7 @@ function hm(iso){try{return new Date(iso).toLocaleTimeString('da-DK',{hour:'2-di
 /* ---------- Gem fordeling (manuel omfordeling: − ved Akut medicin, + ved specialet) ---------- */
 const GEMF=[...SPEC.map(([k])=>k),'akut','amb'];
 function gemSnap(){const s={};ZONES.forEach(([z])=>{s[z]={};GEMF.forEach(k=>s[z][k]=val(z,k))});return s}
-function gemShort(k){return k==='akut'?'Akut medicin':k==='amb'?'Amb. vurd.':sName(k)}
+function gemShort(k){return k==='akut'?'Venter':k==='amb'?'Amb. vurd.':sName(k)}
 function gemLi(e){return `<li><time datetime="${e.tid}">${hm(e.tid)}</time><span><b><span class="ico"><img class="px v5" src="data:image/webp;base64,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" width="16" height="16" alt=""><span class="emo">💾</span></span> Fordeling gemt</b> – ${e.tot||''}${e.diff?`<br><small style="color:var(--muted)">${e.diff}</small>`:''}</span></li>`}
 function gemSave(){
   const snap=gemSnap(),prev=[...log].reverse().find(e=>e.kind==='gem'&&e.snap);
@@ -648,7 +649,7 @@ function gemSave(){
 }
 function renderLog(){
   const items=log.slice().reverse(), shown=logAll?items:items.slice(0,8);
-  $('log').innerHTML=shown.map(e=>e.kind==='gem'?gemLi(e):`<li><time datetime="${e.tid}">${hm(e.tid)}</time><span>${(()=>{const sp=SPEC.find(x=>x[1]===String(e.speciale).replace('Akut-',''));return sp?`<span class="dot" style="${col(sp[0])}"></span>`:''})()}<b>${e.speciale}</b> fik ${/ambulant/i.test(e.type)?'en ambulant vurdering':'en akut medicinsk'} fra ${e.zone}</span></li>`).join('');
+  $('log').innerHTML=shown.map(e=>e.kind==='gem'?gemLi(e):`<li><time datetime="${e.tid}">${hm(e.tid)}</time><span>${(()=>{const sp=SPEC.find(x=>x[1]===String(e.speciale).replace('Akut-',''));return sp?`<span class="dot" style="${col(sp[0])}"></span>`:''})()}<b>${e.speciale}</b> fik ${/ambulant/i.test(e.type)?'en ambulant vurdering':'en patient'} fra ${e.zone}</span></li>`).join('');
   $('logEmpty').hidden=log.length>0;
   $('logCount').textContent=log.length?`${log.length} i alt`:'';
   const m=$('logMore'); m.hidden=items.length<=8; m.textContent=logAll?'Vis færre':`Vis alle ${items.length}`;
@@ -786,7 +787,7 @@ function setZMode(m){
 }
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-zmode]');if(!b||b.dataset.zmode===ZMODE)return;setZMode(b.dataset.zmode);save();calc()});
 function syncSkip(){ZALL.forEach(([z])=>{const s=val(z,'skip'),a=Math.min(s,val(z,'akut')),b=Math.min(s-a,val(z,'amb'));inp(z,'akutI').value=a||'';inp(z,'ambI').value=b||'';if(a+b<s)inp(z,'skip').value=(a+b)||''})}
-function changed(){syncSkip();snapshot=null;$('undo').hidden=true;gemHook();save();calc()}
+function changed(){syncSkip();snapshot=null;$('undo').hidden=true;hideResetUndo();gemHook();save();calc()}
 document.querySelectorAll('input[type=number]').forEach(i=>i.addEventListener('input',changed));
 $('zones').addEventListener('click',e=>{
   const b=e.target.closest('button[data-step]'); if(!b) return;
@@ -805,12 +806,17 @@ $('commit').addEventListener('click',()=>{
   $('undo').hidden=false; save(); calc();
 });
 $('saveDist').addEventListener('click',gemSave);
-$('undo').addEventListener('click',()=>{
-  if(!snapshot) return; applyState(snapshot,false); snapshot=null; gemLast=null; $('undo').hidden=true; save(); calc();
-});
+function undoLast(){
+  if(!snapshot) return; if(snapshot.__handle!==undefined){fileHandle=snapshot.__handle}
+  applyState(snapshot,false); snapshot=null; gemLast=null; $('undo').hidden=true; hideResetUndo(); save(); calc();
+}
+$('undo').addEventListener('click',undoLast);
 let shiftTimer=null;
-function disarm(){clearTimeout(shiftTimer);$('newShift').textContent='Nulstil · ny vagt';$('newShift').dataset.armed='';$('cancelShift').hidden=true}
-$('cancelShift').addEventListener('click',disarm);
+function disarm(){clearTimeout(shiftTimer);$('newShift').textContent='Nulstil · ny vagt';$('newShift').dataset.armed='';$('cancelShift').hidden=true;$('cancelShift').textContent='Annullér';delete $('cancelShift').dataset.undo}
+let resetUndoT=null;
+function hideResetUndo(){clearTimeout(resetUndoT);const c=$('cancelShift');if(c.dataset.undo){c.hidden=true;c.textContent='Annullér';delete c.dataset.undo}}
+function showResetUndo(){const c=$('cancelShift');c.dataset.undo='1';c.textContent='↶ Fortryd nulstil';c.hidden=false;clearTimeout(resetUndoT);resetUndoT=setTimeout(hideResetUndo,60000)}
+$('cancelShift').addEventListener('click',()=>{if($('cancelShift').dataset.undo)undoLast();else disarm()});
 $('newShift').addEventListener('click',async()=>{
   const b=$('newShift');
   if(!b.dataset.armed){
@@ -818,13 +824,13 @@ $('newShift').addEventListener('click',async()=>{
     shiftTimer=setTimeout(disarm,6000); return;
   }
   disarm();
-  snapshot=null; $('undo').hidden=true;
+  const prev=getState(); prev.__handle=fileHandle;
   document.querySelectorAll('input[type=number]').forEach(i=>i.value='');
   log=[]; logAll=false; rnd=shuffle(); gemLast=null; clearTimeout(gemT);
   try{localStorage.setItem(KEY,JSON.stringify(getState()))}catch(e){}
-  $('exampleNote').hidden=true; calc();
-  if(FS){ fileHandle=null; status('idle','Ny vagt startet','Vælg hvor den nye regnskabsfil skal gemmes.');
-    if(!(await newFile())) status('idle','Ny vagt startet uden regnskabsfil','Tryk «Gem regnskabsfil» for at gemme vagten i en fil.'); }
+  $('exampleNote').hidden=true; fileHandle=null; save(); calc();
+  // Ingen dialog: den nye vagt ligger i hukommelsen, og nulstillingen kan fortrydes
+  snapshot=prev; $('undo').hidden=false; showResetUndo();
   inp('z78','inf').focus();
 });
 load(); calc(); initFile();
@@ -832,8 +838,9 @@ load(); calc(); initFile();
 <dialog id="verDlg"><div class="dh"><h2>Versionshistorik</h2><button id="verClose" type="button" aria-label="Luk">✕</button></div><div class="db" id="verBody"></div></dialog>
 <script>
 (function(){
-const APP_VERSION='5';
+const APP_VERSION='6';
 const CHANGELOG=[
+ {v:'6',d:'30.11.2026',items:['«Nulstil · ny vagt» spørger ikke længere om en ny vagtfil. Den nye vagt gemmes i hukommelsen, og du kan fortryde nulstillingen med «↶ Fortryd nulstil» øverst eller «Fortryd».','Hver zone tælles for sig: «Venter på fordeling» er nu én tæller pr. zone med de patienter, der skal fordeles, og en ny kolonne «Zone i alt» viser zonens samlede antal. Akut med., Amb. vurd. og Ikke visit. er slået sammen – tæl kun dem der skal fordeles.','«Næste patient til» viser kun specialet og zonen patienten venter i – «Anbefalet fordeling» er fjernet derfra.']},
  {v:'5',d:'13.11.2026',items:['Nye ikoner (fx værktøjskasse, hjem, sol og måne, favicon) og små animationer. De slås fra, hvis computeren er sat til reduceret bevægelse.','«Gem fordeling» er automatisk: når et speciale får en patient, trækkes nyt lod med det samme, og når tallene har stået stille i 15 sekunder, skrives fordelingen i loggen.']},
  {v:'4',d:'12.11.2026',items:['Mørk tilstand beholder det klassiske navy-tema, men med lysere dæmpet tekst og bedre kontrast på mærker, knapper og grønne og røde tekster. Valgte faner og knapper har hvid tekst på mørk flade.','Ensartede former: knapper har bløde hjørner, chips og mærker er runde, og segmenter er runde skydere. Kort og felter beholder deres hjørner.']},
  {v:'3',d:'02.11.2026',items:['Hedder nu Specialefordelingshatten. Til koordinerende læge i akutmodtagelsen er der kommet en søster: Patientdirigenten.']},
