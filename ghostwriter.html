@@ -3391,25 +3391,39 @@ const AI_MAP=[
   ['Lægens samlede vurdering, højst 3 sætninger','Konklusion'],
   ['Behandling, undersøgelser, underretning, aftaler og hvad patienten er informeret om','Plan']
 ];
+const AI_RN_GROUPS=[
+  ['Anamnese',[['Dagens hændelse, symptomer og forløb','Aktuelt'],['Alkohol, abstinenser og abstinenskramper','Alkohol'],['Tobak','Rygning'],['Stoffer','Misbrug'],['Medicin','Medicinanamnese'],['Allergi','Dispositioner › Supplerende'],['Stuegang: forløb siden sidst','Journalnotat']]],
+  ['Sociale forhold',[['Samliv, brud, børn og forældremyndighed','Patientens netværk › Supplerende'],['Konflikter, trusler og vold i familien','Patientens netværk › Beskrivelse af forhold til netværk/relationer'],['Hvor og hos hvem patienten bor','Boligmæssige forhold › Supplerende'],['Arbejde, uddannelse og sygemelding','Uddannelses- og erhvervsanamnese/arbejdssituation']]],
+  ['Lægens undersøgelse',[['Lægens observationer under samtalen (kontakt, adfærd, forvirring) og selvmordsvurdering','Objektiv undersøgelse standard › Psykisk'],['Øvrige fund ved undersøgelsen','det tilsvarende felt under Objektiv undersøgelse standard'],['Blodprøver, EKG-svar, røntgen og scanninger','Parakliniske undersøgelser']]],
+  ['Vurdering og plan',[['Lægens samlede vurdering, højst 3 sætninger','Konklusion'],['Behandling, undersøgelser, underretning, aftaler og hvad patienten er informeret om','Plan'],['Kendte og tidligere sygdomme, indlæggelser og operationer','Plan','sidst i Plan under linjen "Til sygdomshistorik:"']]]
+];
+const AI_RN_EX={inp:['### Aktuelt','øh hoste og feber siden mandag, sygemeldt fra job som buschauffør i 2 uger, kendt KOL, tager spiriva, ryger 20 cig dagligt, virker træt men svarer relevant, det må gerne stå at hun er informeret om røntgen af thorax'],
+  out:['### Aktuelt','Oplyser hoste og feber siden mandag.','### Rygning','Ryger 20 cigaretter dagligt.','### Medicinanamnese','Spiriva.','### Uddannelses- og erhvervsanamnese/arbejdssituation','Buschauffør. Sygemeldt i 2 uger.','### Objektiv undersøgelse standard › Psykisk','Fremstår træt, men svarer relevant.','### Plan','- Patienten er informeret om røntgen af thorax.','Til sygdomshistorik:','- KOL.']};
 function aiPromptRN(){
   const F=aiFields();const filled=F.filter(x=>(KL[x.k]||'').trim());const has=new Set(F.map(x=>x.l));
   const L=[];
-  L.push('Du er lægesekretær på en dansk akutmodtagelse. Sortér og renskriv lægens journalkladde nedenfor ('+KL_TYPES[klType].name+').','');
-  L.push('REGLER');
-  L.push('1. Læg hver oplysning i ÉT felt. Skriv aldrig den samme oplysning i to felter.');
-  L.push('2. Brug denne fordeling:');
-  AI_MAP.forEach(([w,f,x])=>{if(has.has(f))L.push('   - '+w+' → '+f+(x?' ('+x+')':''))});
-  L.push('   - Alt andet → det felt i listen nedenfor, der passer bedst.');
-  L.push('3. Skriv kort, korrekt dansk journalsprog. Patientens udsagn skrives som "Oplyser …", "Fortæller …" eller "Benægter …".');
-  L.push('4. Ændr ikke tal, mængder eller tidsangivelser. Opfind intet. Siger patienten noget modstridende, så skriv begge dele.');
-  L.push('5. Står der en besked til dig, fx "det må gerne stå at …", så gør det – men skriv ikke selve beskeden.');
-  L.push('6. Er du i tvivl om et ord, så behold det og skriv [?] efter. Fjern "øh". Bevar "…".','');
-  L.push('SVAR');
-  L.push('Skriv kun felterne – ingen indledning, ingen forklaring. Hvert felt starter med "### " og feltnavnet præcis som i listen. Teksten står under. Udelad tomme felter.');
-  L.push('Formatet ser sådan ud (tekst i <> erstattes med kladdens indhold):');
-  L.push('### Alkohol','<tekst om alkohol>','### Plan','- <ordination eller aftale>','Til sygdomshistorik:','- <kendt sygdom>','');
-  L.push('FELTER');F.forEach(x=>L.push('- '+x.l));L.push('');
-  L.push('KLADDE','');
+  L.push('# ROLLE','Du er en professionel lægesekretær på en dansk akutmodtagelse. Din opgave er at omdanne lægens ustrukturerede diktat og stikord ('+KL_TYPES[klType].name+') til korte, præcise journalnotater, fordelt i de rigtige journalfelter.','');
+  L.push('# REGLER');
+  L.push('1. Hver oplysning skal stå i præcis ÉT felt. Skriv aldrig den samme oplysning i to felter. Er du i tvivl, så vælg det mest specifikke felt fra FORDELING.');
+  L.push('2. Skriv kort, korrekt dansk journalsprog. Patientens udsagn skrives som "Oplyser …", "Fortæller …" eller "Benægter …". Skriv ikke "Pt.".');
+  L.push('3. Ændr aldrig tal, mængder, enheder eller tidsangivelser.');
+  L.push('4. Opfind intet. Siger patienten noget modstridende, så skriv begge udsagn.');
+  L.push('5. Hvis kladden indeholder instruktioner til sekretæren (fx "det må gerne stå at …" eller "under erhverv skal der stå …"), så skal instruktionen efterleves i svaret, men selve instruktionsformuleringen må ikke fremgå.');
+  L.push('6. Er du i tvivl om et ord, så behold ordet og skriv [?] efter det. Fjern fyldord som "øh". Bevar "…" uændret.','');
+  L.push('# FORDELING');
+  AI_RN_GROUPS.forEach(([g,rows])=>{const r=rows.filter(([,f])=>has.has(f)||/^det tilsvarende/.test(f)&&F.some(x=>x.s==='Objektiv undersøgelse standard'));if(!r.length)return;L.push(g+':');r.forEach(([w,f,x])=>L.push('- '+w+' → '+f+(x?' ('+x+')':'')))});
+  L.push('- Alt andet → det felt i FELTLISTE, der passer bedst.','');
+  L.push('# FELTLISTE','Brug kun feltnavne fra denne liste, stavet præcis som her. Brug kun de felter, der er relevante for kladden.');
+  F.forEach(x=>L.push('- '+x.l));L.push('');
+  L.push('# FORMATKRAV');
+  L.push('Svaret skal udelukkende bestå af de felter, der har indhold. Hvert felt starter med en linje "### Feltnavn", og teksten står på linjerne under. Tomme felter udelades helt.');
+  L.push('Giv KUN svar i dette format. Ingen indledning, ingen forklaring, ingen afsluttende bemærkninger.','');
+  if(AI_RN_EX.out.filter(l=>l.startsWith('### ')).every(l=>has.has(l.slice(4)))){
+    L.push('# EKSEMPEL (opdigtet – brug kun formen, ikke indholdet)','Input:',...AI_RN_EX.inp,'Output:',...AI_RN_EX.out,'');
+  }else{
+    L.push('# EKSEMPEL PÅ FORMEN (tekst i <> erstattes med kladdens indhold)','### Plan','- <ordination eller aftale>','');
+  }
+  L.push('# KLADDE TIL BEHANDLING','');
   filled.forEach(x=>{L.push('### '+x.l);L.push(cpSafe(KL[x.k].trim()));L.push('')});
   return {text:L.join('\n').trim(),n:filled.length};
 }
@@ -5105,8 +5119,9 @@ document.addEventListener('paste',e=>{
 window.addEventListener('beforeunload',e=>{if(ui.editing&&$('#edText')){const p=byId(ui.sel);if(p&&($('#edText').value!==p.text)){e.preventDefault();e.returnValue=''}}});
 
 /* ---------- version og ændringseksport ---------- */
-const APP_VERSION='54';
+const APP_VERSION='55';
 const CHANGELOG=[
+ {v:'55',d:'30.11.2026',items:['✨ Prompt: RNChat er bygget om efter RNChats egne råd: faste afsnit (Rolle, Regler, Fordeling, Feltliste, Formatkrav, Eksempel, Kladde) med kladden til sidst, fordelingen grupperet (Anamnese, Sociale forhold, Lægens undersøgelse, Vurdering og plan), et komplet opdigtet eksempel på input og svar, skarpere regel om instrukser til sekretæren og et tydeligt forbud mod indledning og forklaring.']},
  {v:'54',d:'30.11.2026',items:['✨ Prompt: RNChat – en kortere og enklere prompt til regionens RNChat (mindre model): få nummererede regler, en fast fordelingsliste (fx sygemelding → Erhverv, tidligere sygdomme → Plan under "Til sygdomshistorik:") og et eksempel på svarformatet. Svaret indlæses med ⤵ Indlæs svar som før.']},
  {v:'53',d:'30.11.2026',items:['Prompt til Copilot: tidligere og kendte sygdomme, indlæggelser og operationer samles nu sidst i Plan under "Til sygdomshistorik:", så de kan sættes ind i Sygdomshistorik i EPJ. Risikofaktorer bruges kun til egentlige risikofaktorer.']},
  {v:'52',d:'30.11.2026',items:['⤵ Indlæs svar fjerner nu selv gentagelser: står samme sætning i flere felter, beholdes den kun i det mest specifikke felt (Aktuelt og Konklusion afgiver først). De fjernede sætninger kan ses, før du indsætter, og fluebenet kan slås fra.']},
