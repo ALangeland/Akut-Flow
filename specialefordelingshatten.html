@@ -229,6 +229,11 @@ button[title],a[title],input[title]{cursor:pointer}
 .dmbtn{font:700 .85rem var(--sans);padding:7px 16px;border-radius:999px;border:2px solid var(--go);background:var(--surface);color:var(--fg);cursor:pointer}
 .dmbtn[aria-pressed="true"]{background:var(--go);color:#fff}
 :root[data-theme="dark"] .dmbtn[aria-pressed="true"]{color:#2a1c00}
+.dmdone{flex:1 1 100%;order:4;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:8px;border:2px solid var(--go);background:color-mix(in srgb,var(--go) 16%,var(--surface));animation:dmpop .35s ease-out}
+.dmdone strong{font-size:1rem}.dmdone span{flex:1 1 220px;font-size:.9rem}
+.dmdone button{font:700 .85rem var(--sans);padding:7px 14px;border-radius:999px;border:0;background:var(--go);color:#fff;cursor:pointer}
+:root[data-theme="dark"] .dmdone button{color:#2a1c00}
+@keyframes dmpop{0%{transform:scale(.97);opacity:0}100%{transform:none;opacity:1}}
 .dmhint{flex:1 1 100%;order:3;margin:0;font-size:.85rem;color:var(--muted)}
 body.dmode .zt td.v .step{opacity:.6}
 body.dmode .zt td.v .step button{visibility:hidden}
@@ -464,7 +469,7 @@ img[data-ik]{image-rendering:auto!important}
 
   <p class="example" id="exampleNote">Felterne er udfyldt med eksempeltal. Tryk «Nulstil · ny vagt» øverst for at starte forfra.</p>
 
-  <div class="zmode"><button type="button" class="dmbtn" id="dmBtn" aria-pressed="false" title="Lås «Skal fordeles», når tavlen er talt op. Hvert + ved et speciale trækker så én patient fra «Skal fordeles» i samme zone, og − lægger den tilbage.">Klar til fordeling</button><p class="dmhint" id="dmHint" hidden>Fordelingsmode: tryk + ved specialet i patientens zone – patienten trækkes fra «Skal fordeles». − lægger den tilbage.</p><div class="seg2" role="group" aria-label="Opdeling"><button type="button" data-zmode="zones" title="Tæl hver ASA-zone for sig. Ved lighed går patienten helst til et speciale, der allerede har patienter i samme zone – så ligger specialets patienter tættere på hinanden.">Zoneinddelt</button><button type="button" data-zmode="all" title="Tæl hele ASA på én gang – fx fra Pleje ASA → Lommeseddel ASA, hvor alle zoner står samlet. Hurtigere, men uden hensyn til hvor patienterne ligger.">ASA</button></div></div>
+  <div class="zmode"><button type="button" class="dmbtn" id="dmBtn" aria-pressed="false" title="Lås «Skal fordeles», når tavlen er talt op. Hvert + ved et speciale trækker så én patient fra «Skal fordeles» i samme zone, og − lægger den tilbage.">Klar til fordeling</button><div class="dmdone" id="dmDone" role="alert" hidden><strong>✅ Alle patienter er fordelt</strong><span>Husk at oprette aktiviteten <b>«Stuegang Aften»</b>.</span><button type="button" id="dmDoneOk">Oprettet ✓</button></div><p class="dmhint" id="dmHint" hidden>Fordelingsmode: tryk + ved specialet i patientens zone – patienten trækkes fra «Skal fordeles». − lægger den tilbage.</p><div class="seg2" role="group" aria-label="Opdeling"><button type="button" data-zmode="zones" title="Tæl hver ASA-zone for sig. Ved lighed går patienten helst til et speciale, der allerede har patienter i samme zone – så ligger specialets patienter tættere på hinanden.">Zoneinddelt</button><button type="button" data-zmode="all" title="Tæl hele ASA på én gang – fx fra Pleje ASA → Lommeseddel ASA, hvor alle zoner står samlet. Hurtigere, men uden hensyn til hvor patienterne ligger.">ASA</button></div></div>
   <div class="zones" id="zones"></div>
 
   <h2 title="Nu = fordelt til specialet nu. + Akut = anbefalet fordeling af de ventende. I alt = efter fordeling.">Samlet status og fordeling ⓘ</h2>
@@ -823,10 +828,11 @@ function setDMode(on){
   DMODE=!!on;try{localStorage.setItem('fordelingshatten.dmode',DMODE?'1':'')}catch(e){}
   document.body.classList.toggle('dmode',DMODE);
   const b=$('dmBtn');b.setAttribute('aria-pressed',DMODE);b.textContent=DMODE?'🔒 Fordeler – afslut':'Klar til fordeling';
-  $('dmHint').hidden=!DMODE;
+  $('dmHint').hidden=!DMODE; if(!DMODE) $('dmDone').hidden=true;
   ZALL.forEach(([z])=>[...SPEC.map(s=>s[0]),'akut'].forEach(k=>{const i=inp(z,k);if(i)i.readOnly=DMODE}));
 }
 $('dmBtn').addEventListener('click',()=>setDMode(!DMODE));
+$('dmDoneOk').addEventListener('click',()=>{$('dmDone').hidden=true});
 $('zones').addEventListener('click',e=>{
   const b=e.target.closest('button[data-step]'); if(!b) return;
   const i=$(b.dataset.for), d=parseInt(b.dataset.step,10);
@@ -837,6 +843,7 @@ $('zones').addEventListener('click',e=>{
       if(val(z,'akut')<=0){const st=b.closest('.step');st.classList.remove('nope');void st.offsetWidth;st.classList.add('nope');return}
       inp(z,'akut').value=(val(z,'akut')-1)||''; i.value=val(z,k)+1;
       log.push({tid:new Date().toISOString(),speciale:'Akut-'+sName(k),zone:zName(z),type:'Akut medicin'});
+      if(!ZONES.some(([y])=>val(y,'akut')>0)) $('dmDone').hidden=false;
     }else{
       if(val(z,k)<=0) return;
       i.value=(val(z,k)-1)||''; inp(z,'akut').value=val(z,'akut')+1;
@@ -893,7 +900,7 @@ load(); calc(); initFile();
 (function(){
 const APP_VERSION='6';
 const CHANGELOG=[
- {v:'6',d:'30.11.2026',items:['Fordelingsmode: tryk «Klar til fordeling», når tavlen er talt op. «Skal fordeles» låses, og hvert + ved et speciale trækker én patient fra «Skal fordeles» i samme zone (− lægger den tilbage). Hver fordeling skrives i loggen.','«Nulstil · ny vagt» spørger ikke længere om en ny vagtfil. Den nye vagt gemmes i hukommelsen, og du kan fortryde nulstillingen med «↶ Fortryd nulstil» øverst eller «Fortryd».','Hver zone tælles for sig – 7, 8, 9, 10, 11 og 12 har nu hver sin række (før 7-8, 9-10 og 11-12). Tal fra de gamle dobbeltzoner lægges i den laveste zone. «Venter på fordeling» er nu én tæller pr. zone med de patienter, der skal fordeles, og en ny kolonne «Zone i alt» viser zonens samlede antal. Akut med., Amb. vurd. og Ikke visit. er slået sammen – tæl kun dem der skal fordeles.','«Næste patient til» viser kun specialet og zonen patienten venter i – «Anbefalet fordeling» er fjernet derfra.']},
+ {v:'6',d:'30.11.2026',items:['Fordelingsmode: tryk «Klar til fordeling», når tavlen er talt op. «Skal fordeles» låses, og hvert + ved et speciale trækker én patient fra «Skal fordeles» i samme zone (− lægger den tilbage). Hver fordeling skrives i loggen. Når den sidste patient er fordelt, minder hatten dig om at oprette aktiviteten «Stuegang Aften».','«Nulstil · ny vagt» spørger ikke længere om en ny vagtfil. Den nye vagt gemmes i hukommelsen, og du kan fortryde nulstillingen med «↶ Fortryd nulstil» øverst eller «Fortryd».','Hver zone tælles for sig – 7, 8, 9, 10, 11 og 12 har nu hver sin række (før 7-8, 9-10 og 11-12). Tal fra de gamle dobbeltzoner lægges i den laveste zone. «Venter på fordeling» er nu én tæller pr. zone med de patienter, der skal fordeles, og en ny kolonne «Zone i alt» viser zonens samlede antal. Akut med., Amb. vurd. og Ikke visit. er slået sammen – tæl kun dem der skal fordeles.','«Næste patient til» viser kun specialet og zonen patienten venter i – «Anbefalet fordeling» er fjernet derfra.']},
  {v:'5',d:'13.11.2026',items:['Nye ikoner (fx værktøjskasse, hjem, sol og måne, favicon) og små animationer. De slås fra, hvis computeren er sat til reduceret bevægelse.','«Gem fordeling» er automatisk: når et speciale får en patient, trækkes nyt lod med det samme, og når tallene har stået stille i 15 sekunder, skrives fordelingen i loggen.']},
  {v:'4',d:'12.11.2026',items:['Mørk tilstand beholder det klassiske navy-tema, men med lysere dæmpet tekst og bedre kontrast på mærker, knapper og grønne og røde tekster. Valgte faner og knapper har hvid tekst på mørk flade.','Ensartede former: knapper har bløde hjørner, chips og mærker er runde, og segmenter er runde skydere. Kort og felter beholder deres hjørner.']},
  {v:'3',d:'02.11.2026',items:['Hedder nu Specialefordelingshatten. Til koordinerende læge i akutmodtagelsen er der kommet en søster: Patientdirigenten.']},
